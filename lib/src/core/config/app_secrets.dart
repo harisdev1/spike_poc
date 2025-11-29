@@ -30,13 +30,12 @@ class AppSecretsLoader {
 
       final secrets = AppSecrets(
         apiBaseUrl: decoded['apiBaseUrl'] as String,
-        apiToken: decoded['apiToken'] as String,
+        apiToken: decoded['apiToken']?.toString() ?? '', // Optional, we use user tokens now
       );
 
-      if (secrets.apiToken.isEmpty ||
-          secrets.apiToken == 'REPLACE_WITH_REAL_TOKEN') {
+      if (secrets.apiBaseUrl.isEmpty) {
         throw StateError(
-          'Please update assets/app_secrets.json with a valid API token.',
+          'Please update assets/app_secrets.json with a valid API base URL.',
         );
       }
 

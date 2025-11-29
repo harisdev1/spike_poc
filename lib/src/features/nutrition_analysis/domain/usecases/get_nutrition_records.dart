@@ -1,9 +1,11 @@
 import 'package:equatable/equatable.dart';
+import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
 
+import '../../../../core/usecases/base_use_case.dart';
+import '../../../../core/errors/api_exceptions.dart';
 import '../entities/nutrition_record.dart';
 import '../repositories/nutrition_repository.dart';
-import 'base_use_case.dart';
 
 @lazySingleton
 class GetNutritionRecordsUseCase
@@ -13,11 +15,22 @@ class GetNutritionRecordsUseCase
   final NutritionRepository _repository;
 
   @override
-  Future<List<NutritionRecord>> call(GetNutritionRecordsParams params) {
-    return _repository.getNutritionRecords(
-      fromTimestamp: params.fromTimestamp,
-      toTimestamp: params.toTimestamp,
-    );
+  Future<Either<Failure, List<NutritionRecord>>> call(
+    GetNutritionRecordsParams params,
+  ) async {
+    try {
+      final records = await _repository.getNutritionRecords(
+        fromTimestamp: params.fromTimestamp,
+        toTimestamp: params.toTimestamp,
+      );
+      return Right(records);
+    } on Failure catch (failure) {
+      return Left(failure);
+    } catch (e) {
+      return Left(
+        UnknownException(message: 'Unexpected error: $e'),
+      );
+    }
   }
 }
 
@@ -33,4 +46,3 @@ class GetNutritionRecordsParams extends Equatable {
   @override
   List<Object?> get props => [fromTimestamp, toTimestamp];
 }
-

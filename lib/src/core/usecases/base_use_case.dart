@@ -1,7 +1,10 @@
 import 'package:equatable/equatable.dart';
+import 'package:fpdart/fpdart.dart';
+
+import '../errors/api_exceptions.dart';
 
 abstract class BaseUseCase<T, Params> {
-  Future<T> call(Params params);
+  Future<Either<Failure, T>> call(Params params);
 }
 
 class NoParams extends Equatable {
@@ -10,4 +13,3 @@ class NoParams extends Equatable {
   @override
   List<Object?> get props => [];
 }
-

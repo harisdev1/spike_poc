@@ -4,6 +4,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'core/constants/app_texts.dart';
 import 'core/observers/app_navigator_observer.dart';
 import 'di/injection.dart';
+import 'features/auth/presentation/bloc/auth_bloc.dart';
+import 'features/auth/presentation/bloc/auth_event.dart';
+import 'features/auth/presentation/bloc/auth_state.dart';
+import 'features/auth/presentation/pages/login_page.dart';
 import 'features/nutrition_analysis/presentation/bloc/records/nutrition_records_cubit.dart';
 import 'features/nutrition_analysis/presentation/pages/nutrition_records_page.dart';
 
@@ -15,7 +19,10 @@ class NutritionApp extends StatelessWidget {
     return MultiBlocProvider(
       providers: [
         BlocProvider(
-          create: (_) => sl<NutritionRecordsCubit>()..fetchRecords(),
+          create: (_) => sl<AuthBloc>()..add(const AuthCheckSessionRequested()),
+        ),
+        BlocProvider(
+          create: (_) => sl<NutritionRecordsCubit>(),
         ),
       ],
       child: MaterialApp(
@@ -46,7 +53,7 @@ class NutritionApp extends StatelessWidget {
               borderSide: BorderSide.none,
             ),
             hintStyle: TextStyle(color: Colors.white.withOpacity(0.4)),
-            labelStyle: TextStyle(color: Colors.white70),
+            labelStyle: const TextStyle(color: Colors.white70),
             prefixIconColor: Colors.greenAccent,
           ),
           elevatedButtonTheme: ElevatedButtonThemeData(
@@ -65,7 +72,25 @@ class NutritionApp extends StatelessWidget {
           ),
         ),
         navigatorObservers: [sl<AppNavigatorObserver>()],
-        home: const NutritionRecordsPage(),
+        home: BlocBuilder<AuthBloc, AuthState>(
+          builder: (context, state) {
+            if (state.status == AuthStatus.loading ||
+                state.status == AuthStatus.initial) {
+              return const Scaffold(
+                backgroundColor: Color(0xFF121212),
+                body: Center(
+                  child: CircularProgressIndicator(),
+                ),
+              );
+            }
+
+            if (state.status == AuthStatus.authenticated) {
+              return const NutritionRecordsPage();
+            }
+
+            return const LoginPage();
+          },
+        ),
       ),
     );
   }

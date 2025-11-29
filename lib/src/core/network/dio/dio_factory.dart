@@ -14,13 +14,14 @@ class DioFactory {
     final dio = Dio(
       BaseOptions(
         baseUrl: secrets.apiBaseUrl,
-        connectTimeout: const Duration(seconds: 30),
-        receiveTimeout: const Duration(seconds: 30),
+        connectTimeout: const Duration(seconds: 120),
+        receiveTimeout: const Duration(seconds: 120), // Longer for SSE
         sendTimeout: const Duration(seconds: 30),
         headers: const {
           'Accept': 'application/json',
-          'Content-Type': 'application/json',
         },
+        // Don't set Content-Type globally - let Dio set it per request type
+        // (application/json for JSON, multipart/form-data with boundary for FormData)
       ),
     );
 

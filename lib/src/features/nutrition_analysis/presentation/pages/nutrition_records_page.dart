@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:spike_poc/src/features/ble_scanner/presentation/bloc/ble_scan_cubit.dart';
+import 'package:spike_poc/src/features/ble_scanner/presentation/pages/ble_scanner_page.dart';
+import 'package:spike_poc/src/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:spike_poc/src/features/auth/presentation/bloc/auth_event.dart';
 import 'dart:ui';
 
 import '../../../../core/constants/app_errors.dart';
@@ -19,6 +23,17 @@ class NutritionRecordsPage extends StatefulWidget {
 }
 
 class _NutritionRecordsPageState extends State<NutritionRecordsPage> {
+  @override
+  void initState() {
+    super.initState();
+    // Automatically fetch records when screen initializes
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<NutritionRecordsCubit>().fetchRecords();
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -70,39 +85,31 @@ class _NutritionRecordsPageState extends State<NutritionRecordsPage> {
           ),
         ),
         actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 8),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                colors:
-                    isDark
-                        ? [
-                          Colors.white.withOpacity(0.15),
-                          Colors.white.withOpacity(0.05),
-                        ]
-                        : [
-                          Colors.white.withOpacity(0.5),
-                          Colors.white.withOpacity(0.2),
-                        ],
-              ),
-              border: Border.all(
-                color:
-                    isDark
-                        ? Colors.white.withOpacity(0.2)
-                        : Colors.white.withOpacity(0.4),
-              ),
-            ),
-            child: IconButton(
-              icon: Icon(
-                Icons.refresh_rounded,
-                color: isDark ? Colors.white : Colors.black87,
-              ),
-              onPressed: () {
-                context.read<NutritionRecordsCubit>().fetchRecords();
-              },
-            ),
+          // _glassIconButton(
+          //   context: context,
+          //   isDark: isDark,
+          //   icon: Icons.bluetooth_searching,
+          //   tooltip: AppTexts.openBleScanner,
+          //   onPressed: _openBleScanner,
+          // ),
+          const SizedBox(width: 8),
+          _glassIconButton(
+            context: context,
+            isDark: isDark,
+            icon: Icons.refresh_rounded,
+            tooltip: AppTexts.retry,
+            onPressed:
+                () => context.read<NutritionRecordsCubit>().fetchRecords(),
           ),
+          const SizedBox(width: 8),
+          _glassIconButton(
+            context: context,
+            isDark: isDark,
+            icon: Icons.logout_rounded,
+            tooltip: AppTexts.logout,
+            onPressed: _handleLogout,
+          ),
+          const SizedBox(width: 8),
         ],
       ),
       body: Container(
@@ -196,7 +203,38 @@ class _NutritionRecordsPageState extends State<NutritionRecordsPage> {
                     ),
                   );
                 case RecordsStatus.initial:
-                  return const SizedBox.shrink();
+                  // Show loading while initial fetch is happening
+                  return Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          colors:
+                              isDark
+                                  ? [
+                                    Colors.white.withOpacity(0.1),
+                                    Colors.white.withOpacity(0.05),
+                                  ]
+                                  : [
+                                    Colors.white.withOpacity(0.6),
+                                    Colors.white.withOpacity(0.3),
+                                  ],
+                        ),
+                        border: Border.all(
+                          color:
+                              isDark
+                                  ? Colors.white.withOpacity(0.2)
+                                  : Colors.white.withOpacity(0.4),
+                        ),
+                      ),
+                      child: CircularProgressIndicator(
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          isDark ? Colors.white : theme.colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                  );
               }
             },
           ),
@@ -261,6 +299,43 @@ class _NutritionRecordsPageState extends State<NutritionRecordsPage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _glassIconButton({
+    required BuildContext context,
+    required bool isDark,
+    required IconData icon,
+    required VoidCallback onPressed,
+    String? tooltip,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          colors:
+              isDark
+                  ? [
+                    Colors.white.withOpacity(0.15),
+                    Colors.white.withOpacity(0.05),
+                  ]
+                  : [
+                    Colors.white.withOpacity(0.5),
+                    Colors.white.withOpacity(0.2),
+                  ],
+        ),
+        border: Border.all(
+          color:
+              isDark
+                  ? Colors.white.withOpacity(0.2)
+                  : Colors.white.withOpacity(0.4),
+        ),
+      ),
+      child: IconButton(
+        tooltip: tooltip,
+        icon: Icon(icon, color: isDark ? Colors.white : Colors.black87),
+        onPressed: onPressed,
       ),
     );
   }
@@ -523,6 +598,43 @@ class _NutritionRecordsPageState extends State<NutritionRecordsPage> {
         );
       },
     );
+  }
+
+  Future<void> _openBleScanner() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder:
+            (_) => BlocProvider(
+              create: (_) => sl<BleScanCubit>(),
+              child: const BleScannerPage(),
+            ),
+      ),
+    );
+  }
+
+  Future<void> _handleLogout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('Logout'),
+            content: const Text('Are you sure you want to logout?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Logout'),
+              ),
+            ],
+          ),
+    );
+
+    if (confirmed == true && context.mounted) {
+      context.read<AuthBloc>().add(const AuthLogoutRequested());
+    }
   }
 }
 

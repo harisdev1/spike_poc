@@ -1,4 +1,5 @@
-import '../entities/nutrition_analysis_request.dart';
+import 'dart:io';
+
 import '../entities/nutrition_record.dart';
 
 abstract class NutritionRepository {
@@ -7,8 +8,5 @@ abstract class NutritionRepository {
     DateTime? toTimestamp,
   });
 
-  Future<NutritionRecord> analyzeFoodImage(
-    NutritionAnalysisRequest request,
-  );
+  Future<String> uploadFoodImage(File imageFile);
 }
-

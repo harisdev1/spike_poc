@@ -1,14 +1,15 @@
-import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:spike_poc/src/features/nutrition_analysis/domain/enums/analysis_mode.dart';
+import 'package:spike_poc/src/features/nutrition_analysis/presentation/bloc/upload/nutrition_upload_state.dart';
 import 'dart:ui';
 
 import '../../../../core/constants/app_errors.dart';
 import '../../../../core/constants/app_texts.dart';
 import '../../../../core/utils/image_picker_service.dart';
 import '../../../../di/injection.dart';
-import '../../domain/entities/nutrition_analysis_request.dart';
-import '../../domain/enums/analysis_mode.dart';
 import '../bloc/upload/nutrition_upload_cubit.dart';
 
 class AnalyzeFoodPage extends StatefulWidget {
@@ -32,12 +33,11 @@ class _AnalyzeFoodPageState extends State<AnalyzeFoodPage> {
 
   bool showInstructions = false;
   bool _ignoreCache = false;
-  final bool _includeConsumedAt = false;
-  DateTime? _consumedAt;
-  String? _base64Body;
+  File? _selectedImageFile;
   String? _fileName;
   double? _fileSizeMb;
   bool _isPickingImage = false;
+  NutritionUploadCubit? _uploadCubit;
   final Set<String> _selectedFields = {
     'energy_kcal',
     'protein_g',
@@ -61,7 +61,20 @@ class _AnalyzeFoodPageState extends State<AnalyzeFoodPage> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    // Open SSE stream when screen initializes
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _uploadCubit = context.read<NutritionUploadCubit>();
+        _uploadCubit?.openStream();
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    _uploadCubit?.closeStream();
     _countryController.dispose();
     _languageController.dispose();
     _bodyUrlController.dispose();
@@ -88,7 +101,10 @@ class _AnalyzeFoodPageState extends State<AnalyzeFoodPage> {
         }
       },
       builder: (context, state) {
-        final isSubmitting = state.status == UploadStatus.submitting;
+        final isSubmitting =
+            state.status == UploadStatus.uploading ||
+            state.status == UploadStatus.pending ||
+            state.status == UploadStatus.processing;
         return AbsorbPointer(
           absorbing: isSubmitting,
           child: Scaffold(
@@ -111,34 +127,156 @@ class _AnalyzeFoodPageState extends State<AnalyzeFoodPage> {
                 ),
               ),
             ),
-            body: Container(
-              decoration: BoxDecoration(color: Color(0xFF121212)),
-              child: SafeArea(
-                child: Form(
-                  key: _formKey,
-                  child: ListView(
-                    padding: const EdgeInsets.all(20),
+            body: Stack(
+              children: [
+                Container(
+                  decoration: BoxDecoration(color: Color(0xFF121212)),
+                  child: SafeArea(
+                    child: Form(
+                      key: _formKey,
+                      child: ListView(
+                        padding: const EdgeInsets.all(20),
+                        children: [
+                          _buildImageGuidelinesCard(),
+                          const SizedBox(height: 32),
+                          _buildImageSection(),
+                          const SizedBox(height: 20),
+                          _buildGlassCard(child: _buildAnalysisSettings()),
+                          const SizedBox(height: 20),
+                          _buildGlassCard(
+                            child: _buildNutritionFieldsSection(),
+                          ),
+                          const SizedBox(height: 20),
+                          _buildGlassCard(child: _buildLocalizationSection()),
+                          const SizedBox(height: 32),
+                          _buildSubmitButton(isSubmitting),
+                          const SizedBox(height: 20),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                // Progress indicator overlay
+                if (isSubmitting) _buildProgressOverlay(state),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildProgressOverlay(NutritionUploadState state) {
+    String statusText = '';
+    IconData statusIcon = Icons.hourglass_empty;
+
+    switch (state.status) {
+      case UploadStatus.uploading:
+        statusText = 'Uploading image...';
+        statusIcon = Icons.cloud_upload;
+        break;
+      case UploadStatus.uploaded:
+        statusText = 'Image uploaded, waiting for analysis...';
+        statusIcon = Icons.check_circle;
+        break;
+      case UploadStatus.pending:
+        statusText = state.message ?? 'Analysis pending...';
+        statusIcon = Icons.schedule;
+        break;
+      case UploadStatus.processing:
+        statusText = state.message ?? 'Analyzing nutrition data...';
+        statusIcon = Icons.analytics;
+        break;
+      default:
+        return const SizedBox.shrink();
+    }
+
+    return Positioned.fill(
+      child: Material(
+        color: Colors.black.withOpacity(0.6),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+          child: Center(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 32),
+                  padding: const EdgeInsets.all(32),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(
+                      color: Colors.greenAccent.withOpacity(0.4),
+                      width: 2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.3),
+                        blurRadius: 20,
+                        spreadRadius: 5,
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      _buildImageGuidelinesCard(),
-                      const SizedBox(height: 32),
-                      _buildImageSection(),
-                      const SizedBox(height: 20),
-                      _buildGlassCard(child: _buildAnalysisSettings()),
-                      const SizedBox(height: 20),
-                      _buildGlassCard(child: _buildNutritionFieldsSection()),
-                      const SizedBox(height: 20),
-                      _buildGlassCard(child: _buildLocalizationSection()),
-                      const SizedBox(height: 32),
-                      _buildSubmitButton(isSubmitting),
-                      const SizedBox(height: 20),
+                      // Status icon with animation
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.greenAccent.withOpacity(0.2),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          statusIcon,
+                          color: Colors.greenAccent,
+                          size: 48,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      // Status text
+                      Text(
+                        statusText,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      // Progress bar
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: LinearProgressIndicator(
+                          value: state.progress / 100,
+                          minHeight: 10,
+                          backgroundColor: Colors.white.withOpacity(0.2),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Colors.greenAccent,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      // Percentage
+                      Text(
+                        '${state.progress}%',
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.9),
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ),
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -164,7 +302,7 @@ class _AnalyzeFoodPageState extends State<AnalyzeFoodPage> {
   }
 
   Widget _buildImageSection() {
-    final hasImage = _base64Body != null;
+    final hasImage = _selectedImageFile != null;
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
@@ -203,10 +341,7 @@ class _AnalyzeFoodPageState extends State<AnalyzeFoodPage> {
                         width: 2,
                       ),
                     ),
-                    child: Image.memory(
-                      base64Decode(_base64Body!),
-                      fit: BoxFit.cover,
-                    ),
+                    child: Image.file(_selectedImageFile!, fit: BoxFit.cover),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -818,7 +953,7 @@ class _AnalyzeFoodPageState extends State<AnalyzeFoodPage> {
       }
 
       setState(() {
-        _base64Body = result.base64Data;
+        _selectedImageFile = result.file;
         _fileName = result.fileName;
         _fileSizeMb = result.sizeMb;
       });
@@ -834,7 +969,7 @@ class _AnalyzeFoodPageState extends State<AnalyzeFoodPage> {
 
   void _clearImage() {
     setState(() {
-      _base64Body = null;
+      _selectedImageFile = null;
       _fileName = null;
       _fileSizeMb = null;
     });
@@ -843,10 +978,7 @@ class _AnalyzeFoodPageState extends State<AnalyzeFoodPage> {
   void _handleSubmit(BuildContext context) {
     if (!_formKey.currentState!.validate()) return;
 
-    final hasBody = _base64Body != null && _base64Body!.isNotEmpty;
-    final url = _bodyUrlController.text.trim();
-
-    if (!hasBody && url.isEmpty) {
+    if (_selectedImageFile == null) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text(AppErrors.imageRequired)));
@@ -854,26 +986,7 @@ class _AnalyzeFoodPageState extends State<AnalyzeFoodPage> {
     }
 
     try {
-      final request = NutritionAnalysisRequest(
-        base64Body: hasBody ? _base64Body : null,
-        bodyUrl: url.isNotEmpty ? url : null,
-        analysisMode: _analysisMode,
-        countryCode: _countryController.text.toLowerCase(),
-        languageCode: _languageController.text.toLowerCase(),
-        includeDishDescription: _includeDishDescription,
-        includeIngredients: _includeIngredients,
-        includeNutriScore: _includeNutriScore,
-        includeNutritionFields:
-            _selectedFields.isNotEmpty
-                ? (List<String>.from(_selectedFields)..sort())
-                : null,
-        waitOnProcess: _waitOnProcess,
-        includeConsumedAtTimestamp: _includeConsumedAt,
-        consumedAt: _includeConsumedAt ? (_consumedAt ?? DateTime.now()) : null,
-        ignoreCache: _ignoreCache,
-      );
-
-      context.read<NutritionUploadCubit>().submit(request);
+      context.read<NutritionUploadCubit>().uploadImage(_selectedImageFile!);
     } catch (error) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('${AppErrors.unableToSubmit} $error')),

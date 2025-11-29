@@ -206,8 +206,8 @@ class _GlassChip extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: color.withOpacity(0.3), width: 1),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+          child: Wrap(
+            // mainAxisSize: MainAxisSize.min,
             children: [
               Icon(icon, size: 16, color: color),
               const SizedBox(width: 6),

@@ -1,6 +1,7 @@
+import 'dart:io';
+
 import 'package:injectable/injectable.dart';
 
-import '../../domain/entities/nutrition_analysis_request.dart';
 import '../../domain/entities/nutrition_record.dart';
 import '../../domain/repositories/nutrition_repository.dart';
 import '../datasources/nutrition_remote_data_source.dart';
@@ -12,21 +13,20 @@ class NutritionRepositoryImpl implements NutritionRepository {
   final NutritionRemoteDataSource _remoteDataSource;
 
   @override
-  Future<NutritionRecord> analyzeFoodImage(
-    NutritionAnalysisRequest request,
-  ) {
-    return _remoteDataSource.analyzeFoodImage(request);
+  Future<String> uploadFoodImage(File imageFile) {
+    return _remoteDataSource.uploadFoodImage(imageFile);
   }
 
   @override
   Future<List<NutritionRecord>> getNutritionRecords({
     DateTime? fromTimestamp,
     DateTime? toTimestamp,
-  }) {
-    return _remoteDataSource.fetchRecords(
+  }) async {
+    final models = await _remoteDataSource.fetchRecords(
       fromTimestamp: fromTimestamp,
       toTimestamp: toTimestamp,
     );
+    // NutritionRecordModel extends NutritionRecord, so we can return directly
+    return models;
   }
 }
-

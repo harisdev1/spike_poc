@@ -45,5 +45,19 @@ class AppTexts {
   static const ingredientLabel = 'Ingredients';
   static const noNutritionFields =
       'No nutritional fields returned. Adjust request filters.';
+  static const bleScannerTitle = 'BLE Device Scanner';
+  static const openBleScanner = 'Scan BLE devices';
+  static const bleScanning = 'Scanning in progress...';
+  static const bleStartScan = 'Start scan';
+  static const bleStopScan = 'Stop scan';
+  static const bleNoDevices = 'No BLE devices found yet.';
+  static const bleSignal = 'Signal strength';
+  static const loginTitle = 'Welcome Back';
+  static const loginSubtitle = 'Sign in to continue';
+  static const emailLabel = 'Email';
+  static const passwordLabel = 'Password';
+  static const loginButton = 'Sign In';
+  static const loggingIn = 'Signing in...';
+  static const logout = 'Logout';
 }
 

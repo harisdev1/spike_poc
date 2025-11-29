@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'dart:io';
 
 import 'package:image_picker/image_picker.dart';
 import 'package:injectable/injectable.dart';
@@ -7,12 +7,12 @@ const _maxImageSizeMb = 10;
 
 class PickedImageResult {
   const PickedImageResult({
-    required this.base64Data,
+    required this.file,
     required this.fileName,
     required this.sizeMb,
   });
 
-  final String base64Data;
+  final File file;
   final String fileName;
   final double sizeMb;
 
@@ -40,14 +40,14 @@ class ImagePickerServiceImpl implements ImagePickerService {
 
     if (xFile == null) return null;
 
-    final bytes = await xFile.readAsBytes();
-    final sizeInMb = bytes.length / (1024 * 1024);
+    final file = File(xFile.path);
+    final sizeInBytes = await file.length();
+    final sizeInMb = sizeInBytes / (1024 * 1024);
 
     return PickedImageResult(
-      base64Data: base64Encode(bytes),
+      file: file,
       fileName: xFile.name,
       sizeMb: sizeInMb,
     );
   }
 }
-
